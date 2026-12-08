@@ -4,10 +4,17 @@
 .fap-pick__browse { flex: 0 0 auto; cursor: pointer; }
 .fap-pick__warning { margin: .5em 0 0; font-size: .85em; opacity: .75; }
 
-.fap-pick__panel { display: none; position: absolute; z-index: 50; top: 100%; left: 0; right: 0;
-	margin-top: .35em; padding: .6em; background: #fff; border: 1px solid #d9e1ea;
+/* The panel is a child of <body>, positioned from the input's rect by
+   InputfieldFontAwesomePro.js — not a child of .fap-pick. Absolutely positioned
+   inside the field it was trapped by whatever stacking context an ancestor
+   happened to make (an admin theme that positions the field, a Fieldset Tab,
+   `.InputfieldRepeater { z-index: 1 }` in the core's own stylesheet) and clipped
+   by any `overflow` above it. top/left/width are set in script; nothing here
+   may reintroduce a dependency on the field's ancestors. */
+.fap-pick__panel { display: none; position: fixed; z-index: 10000; top: 0; left: 0;
+	box-sizing: border-box; padding: .6em; background: #fff; border: 1px solid #d9e1ea;
 	border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
-.fap-pick--open .fap-pick__panel { display: block; }
+.fap-pick__panel--open { display: block; }
 
 .fap-pick__search { width: 100%; margin-bottom: .5em; }
 .fap-pick__status { font-size: .8em; opacity: .7; margin-bottom: .4em; min-height: 1.2em; }

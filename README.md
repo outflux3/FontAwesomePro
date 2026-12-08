@@ -206,6 +206,16 @@ writes to `/site/assets/`. Only matches are rendered, so the field adds a few
 hundred bytes to a page rather than the ~193KB of `<option>` elements the core
 picker embeds whether or not anyone opens it.
 
+Two details of the field are load-bearing, and both are there because the
+alternative broke. The Browse panel is appended to `<body>` and positioned as
+`fixed` against the input, not placed inside the field: inside the field it is
+trapped by any stacking context an ancestor makes — an admin theme that
+positions the field, a Fieldset Tab, `.InputfieldRepeater { z-index: 1 }` in the
+core's own stylesheet — and clipped by any `overflow` above it. And every
+listener is delegated from the document rather than bound per field, so a field
+works however its markup arrived: a repeater item added by ajax, a Repeater
+inside a Repeater Matrix item, a tab rendered on demand.
+
 Any picker — including one you write — can find that list without knowing this
 module exists, because the URL is published on the core's own icon config:
 
