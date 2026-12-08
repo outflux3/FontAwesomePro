@@ -1,5 +1,53 @@
+/*
+ * Tokens for this field and its panel.
+ *
+ * Declared on :root, NOT on .fap-pick: the panel is a child of <body> (see the
+ * note on .fap-pick__panel), so anything scoped to the field would not reach it.
+ *
+ * Each name maps onto AdminThemeUikit's --pw-* variables where the theme style
+ * defines one (Konkat, PW 3.0.255+), with this module's original fixed value
+ * after it for the older theme, which defines none. Konkat writes those with
+ * light-dark() and sets color-scheme, so the panel follows the ADMIN theme's
+ * light and dark modes without a dark stylesheet here. Same mapping and the same
+ * structural fallbacks as KaizenUI, Deck and MediaCatalog, so the panel sits
+ * beside their screens without looking pasted in — none of them need to be
+ * installed, the values are declared here.
+ *
+ * Do NOT add a prefers-color-scheme block. That media query follows the
+ * operating system, not the admin theme, so on a light admin theme it would
+ * fire whenever the OS went dark and wash the panel out.
+ *
+ * The names are local to this module (--fap-*). Nothing here redefines a global
+ * token name, which would shadow the theme-aware one for everything inside.
+ */
+:root {
+	--fap-surface: var(--pw-blocks-background, #fff);
+	--fap-ink: var(--pw-text-color, #354b60);
+	--fap-border: var(--pw-border-color, #d9e1ea);
+	/* Hover ground for an icon button. Fixed here; mixed from ink and surface
+	   below, so it holds on any skin rather than only on a white panel. */
+	--fap-hover: #e3eaef;
+	--fap-shadow-pop: 0 6px 18px rgba(0, 0, 0, .12);
+}
+
+@supports (color: color-mix(in srgb, #000 10%, #fff)) {
+	:root {
+		/* Mixed rather than mapped to the theme's own inputs background, which on
+		   Konkat is nearly white on a white panel. */
+		--fap-hover: color-mix(in srgb, var(--fap-ink) 10%, var(--fap-surface));
+	}
+}
+
+@supports (color: light-dark(#000, #fff)) {
+	:root {
+		/* A panel popped over Konkat's dark ground is near-black on #222, so the
+		   shadow is most of what separates it: heavier in dark, not lighter. */
+		--fap-shadow-pop: 0 6px 18px light-dark(rgba(0, 0, 0, .12), rgba(0, 0, 0, .55));
+	}
+}
+
 .fap-pick { display: flex; align-items: center; gap: .5em; position: relative; flex-wrap: wrap; }
-.fap-pick__preview { display: inline-flex; align-items: center; justify-content: center; min-height: 1.6em; color: #354b60; }
+.fap-pick__preview { display: inline-flex; align-items: center; justify-content: center; min-height: 1.6em; color: var(--fap-ink); }
 .fap-pick__input { flex: 1 1 12em; min-width: 8em; }
 .fap-pick__browse { flex: 0 0 auto; cursor: pointer; }
 .fap-pick__warning { margin: .5em 0 0; font-size: .85em; opacity: .75; }
@@ -10,10 +58,16 @@
    happened to make (an admin theme that positions the field, a Fieldset Tab,
    `.InputfieldRepeater { z-index: 1 }` in the core's own stylesheet) and clipped
    by any `overflow` above it. top/left/width are set in script; nothing here
-   may reintroduce a dependency on the field's ancestors. */
+   may reintroduce a dependency on the field's ancestors.
+
+   `color` is set, not inherited. Sitting in <body> the panel used to inherit the
+   admin's body text colour onto its own hardcoded white — which on a dark theme
+   is pale text on white, and the status line and the search placeholder were
+   unreadable. Surface and ink are set together or neither is safe. */
 .fap-pick__panel { display: none; position: fixed; z-index: 10000; top: 0; left: 0;
-	box-sizing: border-box; padding: .6em; background: #fff; border: 1px solid #d9e1ea;
-	border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+	box-sizing: border-box; padding: .6em; background: var(--fap-surface);
+	color: var(--fap-ink); border: 1px solid var(--fap-border);
+	border-radius: 4px; box-shadow: var(--fap-shadow-pop); }
 .fap-pick__panel--open { display: block; }
 
 .fap-pick__search { width: 100%; margin-bottom: .5em; }
@@ -21,5 +75,5 @@
 
 .fap-pick__results { display: flex; flex-wrap: wrap; gap: 2px; max-height: 17em; overflow-y: auto; }
 .fap-pick__icon { width: 2.1em; height: 2.1em; display: inline-flex; align-items: center; justify-content: center;
-	border: 0; background: transparent; cursor: pointer; border-radius: 3px; font-size: 15px; color: #354b60; }
-.fap-pick__icon:hover, .fap-pick__icon:focus { background: #e3eaef; outline: none; }
+	border: 0; background: transparent; cursor: pointer; border-radius: 3px; font-size: 15px; color: var(--fap-ink); }
+.fap-pick__icon:hover, .fap-pick__icon:focus { background: var(--fap-hover); outline: none; }

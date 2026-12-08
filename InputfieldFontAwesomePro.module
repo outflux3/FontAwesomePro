@@ -31,7 +31,7 @@ class InputfieldFontAwesomePro extends InputfieldText implements InputfieldHasTe
 	public static function getModuleInfo() {
 		return array(
 			'title'    => 'Font Awesome Pro Icon',
-			'version'  => 101,
+			'version'  => 102,
 			'summary'  => 'Pick an icon from the installed Font Awesome package. Stores the icon name as text.',
 			'author'   => 'Macrura',
 			'icon'     => 'font-awesome',

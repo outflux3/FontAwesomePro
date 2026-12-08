@@ -216,6 +216,17 @@ listener is delegated from the document rather than bound per field, so a field
 works however its markup arrived: a repeater item added by ajax, a Repeater
 inside a Repeater Matrix item, a tab rendered on demand.
 
+Its colours come from custom properties declared on `:root` in
+`InputfieldFontAwesomePro.css`, each mapped to AdminThemeUikit's `--pw-*`
+variables with this module's own value as the fallback. Konkat (PW 3.0.255+)
+defines those with `light-dark()` and sets `color-scheme`, so the panel follows
+the admin theme's light and dark modes with no dark stylesheet here; the older
+theme defines none, so the fallbacks apply and it looks as it always did. They
+are on `:root` rather than on the field because the panel is a child of
+`<body>`, and there is deliberately no `prefers-color-scheme` block — that
+media query follows the operating system rather than the admin theme, and would
+wash the panel out on a light admin whenever the OS went dark.
+
 Any picker — including one you write — can find that list without knowing this
 module exists, because the URL is published on the core's own icon config:
 
