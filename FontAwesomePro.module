@@ -44,7 +44,7 @@ class FontAwesomePro extends WireData implements Module, ConfigurableModule {
 	public static function getModuleInfo() {
 		return array(
 			'title'    => 'Font Awesome Pro',
-			'version'  => 207,
+			'version'  => 208,
 			'summary'  => 'Loads a self-hosted Font Awesome Pro package in the admin, replacing the core Font Awesome and extending the icon picker.',
 			'author'   => 'Marc W. | @Macrura (community), @outflux3 (Github), https://nibiri.com',
 			'href'     => 'https://processwire.com/talk/topic/17312-font-awesome-pro-for-processwire/',
@@ -979,7 +979,7 @@ class FontAwesomePro extends WireData implements Module, ConfigurableModule {
 			if($url !== '') $styles->add($url);
 		}
 
-		$css = $this->renderFontFaceOverrides() . $this->renderOverrideCss();
+		$css = $this->renderFontFaceOverrides() . $this->renderLegacyFontFace() . $this->renderOverrideCss();
 		if($css === '') return;
 
 		$adminTheme = $this->wire()->adminTheme;
@@ -1065,40 +1065,147 @@ class FontAwesomePro extends WireData implements Module, ConfigurableModule {
 	 */
 	protected function renderFontFaceOverrides() {
 
-		$root = $this->root();
-		if(!$root) return '';
-
 		$out = '';
 
 		foreach($this->stylesToLoad() as $style) {
+			foreach($this->fontFaceBlocks($style) as $block) $out .= '@font-face{' . $block . '}';
+		}
 
-			$file = $root['path'] . "css/$style.css";
-			if(!is_file($file)) continue;
+		return $out;
+	}
 
-			$css = (string) file_get_contents($file);
-			if(!preg_match_all('/@font-face\s*\{([^}]*)\}/i', $css, $matches)) continue;
+	/**
+	 * The @font-face declaration bodies of one style, with the package's own
+	 * webfont URLs made absolute and versioned.
+	 *
+	 * Returns the inside of each block, without the @font-face wrapper, and
+	 * only for blocks where a webfont the package really has was matched.
+	 *
+	 * @param string $style
+	 * @return array
+	 *
+	 */
+	protected function fontFaceBlocks($style) {
 
-			foreach($matches[1] as $block) {
+		$root = $this->root();
+		if(!$root) return array();
 
-				$replaced = 0;
+		$file = $root['path'] . "css/$style.css";
+		if(!is_file($file)) return array();
 
-				$block = preg_replace_callback(
-					'#url\(\s*[\'"]?\.\./webfonts/([^\'")]+)[\'"]?\s*\)#i',
-					function($m) use($root, &$replaced) {
-						$path = $root['path'] . 'webfonts/' . $m[1];
-						if(!is_file($path)) return $m[0];
-						$replaced++;
-						return 'url("' . $root['url'] . 'webfonts/' . $m[1] . '?v=' . $this->cacheBust($path) . '")';
-					},
-					$block
+		$css = (string) file_get_contents($file);
+		if(!preg_match_all('/@font-face\s*\{([^}]*)\}/i', $css, $matches)) return array();
+
+		$out = array();
+
+		foreach($matches[1] as $block) {
+
+			$replaced = 0;
+
+			$block = preg_replace_callback(
+				'#url\(\s*[\'"]?\.\./webfonts/([^\'")]+)[\'"]?\s*\)#i',
+				function($m) use($root, &$replaced) {
+					$path = $root['path'] . 'webfonts/' . $m[1];
+					if(!is_file($path)) return $m[0];
+					$replaced++;
+					return 'url("' . $root['url'] . 'webfonts/' . $m[1] . '?v=' . $this->cacheBust($path) . '")';
+				},
+				$block
+			);
+
+			// only worth emitting if a font URL was actually versioned
+			if($replaced) $out[] = trim(preg_replace('/\s+/', ' ', $block));
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Declare the Font Awesome 4 family name, where the package cannot.
+	 *
+	 * ProcessWire's own admin CSS asks for the legacy family BY NAME —
+	 * `font-family: fontAwesome`, carrying version 4 codepoints — in rules no
+	 * selector of ours can reach, because they are pseudo-elements rather than
+	 * icon markup. The page list chevron on any page with children is one:
+	 *
+	 *   .PageListItem.PageListItemOpen... > a.PageListPage:before {
+	 *       content: "\f107"; font-family: fontAwesome; }
+	 *
+	 * css/v4-font-face.css is what normally satisfies that, and loadStyles()
+	 * adds it whenever the package has it. Two packages cannot be satisfied
+	 * that way:
+	 *
+	 *  - a kit build, which often omits the file entirely;
+	 *  - any package built without the classic family, because the file names
+	 *    fa-solid-900 / fa-regular-400 / fa-v4compatibility and a Sharp-only
+	 *    or Duotone-only download ships no copy of them.
+	 *
+	 * In both cases the family resolves to nothing and every rule asking for
+	 * it draws an empty box, with no icon markup anywhere to explain it.
+	 *
+	 * So declare the family here instead, over whichever webfont the package
+	 * actually has. Weight is dropped deliberately: the core's rules ask for
+	 * the family and no weight, and the shipped v4-font-face.css carries none
+	 * either, so the face has to answer for whatever weight is asked.
+	 *
+	 * @return string
+	 *
+	 */
+	protected function renderLegacyFontFace() {
+
+		if($this->legacyFamilyLoaded()) return '';
+
+		$style = $this->defaultStyle();
+		if($style === '') return '';
+
+		$styles = array($style);
+		// brand glyphs are in no other font, and the version 4 family is what
+		// `fa fa-twitter` in an old admin rule resolves to
+		if($this->loadBrands && $style !== 'brands') $styles[] = 'brands';
+
+		$out = '';
+
+		foreach($styles as $name) {
+			foreach($this->fontFaceBlocks($name) as $block) {
+				$count = 0;
+				$block = preg_replace(
+					'/font-family\s*:\s*([\'"])[^\'"]*\1/i', 'font-family:"FontAwesome"', $block, 1, $count
 				);
-
-				// only worth emitting if a font URL was actually versioned
-				if($replaced) $out .= '@font-face{' . trim(preg_replace('/\s+/', ' ', $block)) . '}';
+				if(!$count) continue;
+				// a weight or style on the face would narrow what it answers for
+				$block = preg_replace('/\s*font-(?:weight|style)\s*:[^;}]*;?/i', '', $block);
+				$out .= '@font-face{' . trim($block, '; ') . '}';
 			}
 		}
 
 		return $out;
+	}
+
+	/**
+	 * Does the package's own v4-font-face.css have a font behind it?
+	 *
+	 * The stylesheet being present is not enough: it names the classic
+	 * webfonts, which a package built for another family does not include.
+	 *
+	 * @return bool
+	 *
+	 */
+	protected function legacyFamilyLoaded() {
+
+		$root = $this->root();
+		if(!$root) return false;
+
+		$file = $root['path'] . 'css/v4-font-face.css';
+		if(!is_file($file)) $file = $root['path'] . 'css/v4-font-face.min.css';
+		if(!is_file($file)) return false;
+
+		if(!preg_match_all('#url\(\s*[\'"]?\.\./webfonts/([^\'")?]+)#i', (string) file_get_contents($file), $m)) return false;
+
+		foreach($m[1] as $name) {
+			if(is_file($root['path'] . 'webfonts/' . $name)) return true;
+		}
+
+		return false;
 	}
 
 	/**
@@ -1799,6 +1906,23 @@ class FontAwesomePro extends WireData implements Module, ConfigurableModule {
 					sprintf($this->_('The configured style “%s” is not in this package, so this one was used instead.'),
 						$sanitizer->entities((string) $this->loadStyle)) .
 					'</strong>';
+			}
+		}
+
+		// The version 4 family name, which the admin's own CSS asks for by name
+		// in rules carrying no icon markup — the page list chevron among them.
+		// Worth a row of its own: when it is missing those rules draw empty
+		// boxes with nothing anywhere to say why, which is exactly how it was
+		// first reported.
+		if($style !== '') {
+			if($this->legacyFamilyLoaded()) {
+				$rows[$this->_('Legacy FA4 family')] = sprintf(
+					$this->_('from %s, as shipped'), '<code>css/v4-font-face.css</code>');
+			} else {
+				$rows[$this->_('Legacy FA4 family')] = sprintf(
+					$this->_('declared here over %1$s — this package has no usable %2$s'),
+					'<code>' . $sanitizer->entities("css/$style.css") . '</code>',
+					'<code>css/v4-font-face.css</code>');
 			}
 		}
 
